@@ -1,0 +1,194 @@
+import tkinter as tk
+from tkinter import messagebox
+import statistics
+import json
+import os
+
+DATA_FILE = "grades.json"
+
+subjects = []
+grades = []
+
+def save_data():
+    # Зберігаємо дані у форматі списку словників
+    data = [
+        {"subject": s, "grade": g} 
+        for s, g in zip(subjects, grades)
+    ]
+
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=4)
+
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return
+
+    with open(DATA_FILE, "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+        for item in data:
+            subjects.append(item["subject"])
+            grades.append(item["grade"])
+
+            listbox.insert(
+                tk.END,
+                f'{item["subject"]} — {item["grade"]}'
+            )
+
+def add_grade():
+    subject = subject_entry.get().strip()
+    grade_text = grade_entry.get().strip()
+
+    if not subject or not grade_text:
+        messagebox.showerror(
+            "Помилка",
+            "Заповніть всі поля"
+        )
+        return
+
+    try:
+        grade = int(grade_text)
+
+        if grade < 1 or grade > 12:
+            messagebox.showerror(
+                "Помилка",
+                "Оцінка повинна бути від 1 до 12"
+            )
+            return
+
+        subjects.append(subject)
+        grades.append(grade)
+
+        listbox.insert(
+            tk.END,
+            f"{subject} — {grade}"
+        )
+
+        save_data()
+
+        subject_entry.delete(0, tk.END)
+        grade_entry.delete(0, tk.END)
+
+    except ValueError:
+        messagebox.showerror(
+            "Помилка",
+            "Оцінка повинна бути цілим числом"
+        )
+
+def show_statistics():
+    if len(grades) == 0:
+        messagebox.showwarning(
+            "Немає даних",
+            "Додайте хоча б одну оцінку"
+        )
+        return
+
+    average_grade = round(statistics.mean(grades), 2)
+    median_grade = statistics.median(grades)
+
+    highest_grade = max(grades)
+    lowest_grade = min(grades)
+
+    best_subject = subjects[grades.index(highest_grade)]
+    worst_subject = subjects[grades.index(lowest_grade)]
+
+    stats_text = (
+        f"Кількість оцінок: {len(grades)}\n\n"
+        f"Середній бал: {average_grade}\n"
+        f"Медіана: {median_grade}\n\n"
+        f"Найвища оцінка: {highest_grade} ({best_subject})\n"
+        f"Найнижча оцінка: {lowest_grade} ({worst_subject})"
+    )
+
+    messagebox.showinfo(
+        "Статистика учня",
+        stats_text
+    )
+
+def delete_selected():
+    selected = listbox.curselection()
+
+    if not selected:
+        return
+
+    index = selected[0]
+
+    del subjects[index]
+    del grades[index]
+
+    listbox.delete(index)
+    save_data()
+
+def clear_all():
+    answer = messagebox.askyesno(
+        "Підтвердження",
+        "Видалити всі оцінки?"
+    )
+
+    if answer:
+        subjects.clear()
+        grades.clear()
+        listbox.delete(0, tk.END)
+        save_data()
+
+# --- Головне вікно ---
+root = tk.Tk()
+root.title("Система аналізу оцінок учня")
+root.geometry("600x500") # Трохи зменшив ширину, бо прибрали одну кнопку
+root.resizable(False, False)
+
+title_label = tk.Label(
+    root,
+    text="Аналіз успішності учня",
+    font=("Arial", 20, "bold")
+)
+title_label.pack(pady=10)
+
+subject_label = tk.Label(root, text="Предмет:", font=("Arial", 12))
+subject_label.pack()
+
+subject_entry = tk.Entry(root, width=30, font=("Arial", 12))
+subject_entry.pack(pady=5)
+
+grade_label = tk.Label(root, text="Оцінка:", font=("Arial", 12))
+grade_label.pack()
+
+grade_entry = tk.Entry(root, width=30, font=("Arial", 12))
+grade_entry.pack(pady=5)
+
+# Фрейм для кнопок керування
+button_frame = tk.Frame(root)
+button_frame.pack(pady=15)
+
+# Залишили лише дві кнопки і додали відступи
+add_button = tk.Button(
+    button_frame, text="Додати оцінку", width=20, command=add_grade
+)
+add_button.grid(row=0, column=0, padx=10)
+
+stats_button = tk.Button(
+    button_frame, text="Показати статистику", width=20, command=show_statistics
+)
+stats_button.grid(row=0, column=1, padx=10)
+
+# Список оцінок
+listbox = tk.Listbox(root, width=50, height=12, font=("Arial", 12))
+listbox.pack(pady=10)
+
+# Фрейм для кнопок видалення
+bottom_frame = tk.Frame(root)
+bottom_frame.pack(pady=10)
+
+delete_button = tk.Button(
+    bottom_frame, text="Видалити вибране", width=20, command=delete_selected
+)
+delete_button.grid(row=0, column=0, padx=10)
+
+clear_button = tk.Button(
+    bottom_frame, text="Очистити все", width=20, command=clear_all
+)
+clear_button.grid(row=0, column=1, padx=10)
+
+load_data()
+
+root.mainloop()
